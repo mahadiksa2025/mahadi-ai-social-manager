@@ -1,1 +1,43 @@
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAHADI AI SOCIAL MANAGER</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b0b0b;--panel:#151515;--line:#333;--gold:#d6b56d;--muted:#aaa}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f1e8;font:15px/1.5 system-ui, sans-serif}
+    header{padding:28px 5vw;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#101010,#202020)}
+    h1{margin:0;color:var(--gold);letter-spacing:.08em;font-size:clamp(22px,4vw,34px)}header p{margin:6px 0 0;color:var(--muted)}
+    main{max-width:1100px;margin:28px auto;padding:0 18px;display:grid;grid-template-columns:1fr 1.2fr;gap:18px}
+    section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}h2{font-size:18px;margin:0 0 16px}
+    label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #444;border-radius:8px;background:#0d0d0d;color:#fff;font:inherit}textarea{min-height:90px;resize:vertical}
+    button{border:0;border-radius:8px;padding:10px 14px;background:var(--gold);color:#17130b;font-weight:700;cursor:pointer}button.secondary{background:#333;color:#fff}button.danger{background:#6b2929;color:#fff}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+    .item{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.meta{color:var(--muted);font-size:12px}.status{color:var(--gold);font-weight:700}.empty{color:var(--muted)}.notice{padding:12px;border:1px solid #806b3d;border-radius:9px;color:#e8d6a8;background:#241f14;font-size:13px;margin-top:14px}
+    @media(max-width:760px){main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header><h1>MAHADI AI SOCIAL MANAGER</h1><p>Your content workspace · Human approval required before publishing</p></header>
+<main>
+  <section>
+    <h2>Create a content draft</h2>
+    <form id="draftForm">
+      <label for="platform">Platform</label><select id="platform"><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option></select>
+      <label for="title">Content title</label><input id="title" required maxlength="180" placeholder="e.g. Never Give Up, Trust Allah">
+      <label for="script">Video script</label><textarea id="script" placeholder="Paste your voiceover script..."></textarea>
+      <label for="caption">Caption / description</label><textarea id="caption" placeholder="Write the post caption..."></textarea>
+      <label for="hashtags">Hashtags</label><input id="hashtags" placeholder="#MahadiBinKhan #Motivation">
+      <div class="row"><button type="submit">Send for approval</button><button class="secondary" type="button" id="refresh">Refresh drafts</button></div>
+    </form>
+    <div class="notice">Safety gate: approving a draft only marks it approved in this starter. It does not publish to TikTok, YouTube, or Instagram until official API integrations are configured.</div>
+    <p id="message" class="meta" role="status"></p>
+  </section>
+  <section><h2>Approval queue</h2><div id="items" class="empty">Loading drafts...</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(){const box=$('items');try{const r=await fetch('/api/content');if(!r.ok)throw Error('Could not load drafts');const data=await r.json();if(!data.length){box.innerHTML='<p class="empty">No drafts yet. Create your first content draft.</p>';return}box.innerHTML=data.map(x=>`<article class="item"><div class="meta">${esc(x.platform.toUpperCase())} · ${esc(x.created_at)}</div><h3>${esc(x.title)}</h3><p class="meta">Status: <span class="status">${esc(x.status)}</span></p>${x.script?`<p>${esc(x.script).slice(0,450)}</p>`:''}${x.caption?`<p>${esc(x.caption).slice(0,300)}</p>`:''}<div class="row">${x.status==='pending_approval'?`<button data-action="approve" data-id="${x.id}">Approve</button><button class="danger" data-action="reject" data-id="${x.id}">Reject</button>`:''}</div></article>`).join('');}catch(e){box.textContent=e.message+'. Check the Worker and D1 setup.'}}
+$('draftForm').addEventListener('submit',async e=>{e.preventDefault();$('message').textContent='Saving...';const body={platform:$('platform').value,title:$('title').value,script:$('script').value,caption:$('caption').value,hashtags:$('hashtags').value};try{const r=await fetch('/api/content',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Save failed');$('draftForm').reset();$('message').textContent='Draft sent to your approval queue.';load()}catch(err){$('message').textContent=err.message}});
+$('refresh').addEventListener('click',load);$('items').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;b.disabled=true;try{const r=await fetch(`/api/content/${b.dataset.id}/${b.dataset.action}`,{method:'POST'});const d=await r.json();if(!r.ok)throw Error(d.error||'Action failed');load()}catch(err){alert(err.message);b.disabled=false}});load();
+</script>
+</body></html>
